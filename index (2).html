@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Kelime Maratonu</title>
+    <style>
+        :root {
+            --bg: #121213; --card-bg: #1e1e20; --text: #ffffff;
+            --green: #538d4e; --yellow: #b59f3b; --gray: #3a3a3c;
+        }
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; touch-action: manipulation; }
+        body { 
+            background-color: var(--bg); color: var(--text); font-family: sans-serif; 
+            margin: 0; display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+        }
+
+        /* MOBİL GİRİŞ ALANI (YAZININ GÖRÜNMESİ İÇİN) */
+        #mobile-input-container {
+            width: 100%; max-width: 400px; padding: 10px; 
+            display: none; justify-content: center; background: var(--card-bg);
+            position: fixed; bottom: 0; z-index: 100; border-top: 1px solid var(--gray);
+        }
+        #visual-input {
+            width: 80%; padding: 12px; border-radius: 10px; border: 2px solid var(--green);
+            background: #000; color: white; text-align: center; font-size: 1.2rem; font-weight: bold;
+            letter-spacing: 5px; text-transform: uppercase; outline: none;
+        }
+
+        /* MENÜ VE OYUN */
+        #menu-screen { width: 95%; max-width: 400px; padding: 10px; text-align: center; }
+        .mode-card {
+            width: 100%; padding: 18px; margin-bottom: 10px; border-radius: 12px;
+            cursor: pointer; color: white; font-weight: bold; border: none; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        }
+        #game-screen { display: none; width: 100%; max-width: 420px; text-align: center; padding-bottom: 80px; }
+        .grid { display: grid; gap: 5px; justify-content: center; margin: 10px 0; }
+        .tile { 
+            width: 50px; height: 50px; border: 2px solid var(--gray); border-radius: 6px;
+            display: flex; justify-content: center; align-items: center; 
+            font-size: 1.5rem; font-weight: bold; color: white;
+        }
+        .correct { background: var(--green) !important; border-color: var(--green) !important; }
+        .present { background: var(--yellow) !important; border-color: var(--yellow) !important; }
+        .absent { background: var(--gray) !important; border-color: var(--gray) !important; }
+        
+        #msg { height: 30px; font-weight: bold; margin-bottom: 10px; }
+        .header { display: flex; justify-content: space-between; padding: 15px; align-items: center; }
+    </style>
+</head>
+<body>
+
+    <div id="menu-screen">
+        <h2 style="margin:20px 0;">TEK OYUNCULU</h2>
+        <div id="mode-list"></div>
+    </div>
+
+    <div id="game-screen">
+        <div class="header">
+            <button onclick="backToMenu()" style="background:var(--gray); color:white; border:none; padding:10px 15px; border-radius:8px;">⬅ GERİ</button>
+            <h3 id="game-title" style="margin:0;">5 HARF</h3>
+            <div style="width:50px;"></div>
+        </div>
+        <div id="lvl-txt" style="color:var(--yellow); font-weight:bold; margin-bottom:10px;"></div>
+        <div id="grid" class="grid"></div>
+        <div id="msg"></div>
+    </div>
+
+    <div id="mobile-input-container">
+        <input type="text" id="visual-input" maxlength="8" autocomplete="off" placeholder="YAZIN...">
+    </div>
+
+<script>
+    const allWords = {
+        5: ["YATAK", "SELAM", "ÇÖPÇÜ", "FAKIR", "GÜBRE", "LAHMA", "KİTAP", "CANIM", "KALEM", "ÇANTA"],
+        6: ["ABAKÜS", "ABANIŞ", "BAĞCIK", "CAFCAF", "DAĞLIÇ", "EBABİL", "ECZACI", "HAFIZA", "IKINTI", "KABACA"],
+        7: ["BABASIZ", "CADALOZ", "DAĞILIM", "EBELEME", "FABRİKA", "HABERCİ", "IĞDIRLI", "NAĞMELİ", "ÇELİŞKİ", "ÖĞRENCİ"],
+        8: ["BABAANNE", "ABARTMAK", "ABACILIK", "ÇABALAMA", "DADANMAK", "EDEBİYEN", "FAÇETALI", "GAFİLLİK", "HAÇLAMAK", "İSTİKRAR"]
+    };
+
+    let levels = JSON.parse(localStorage.getItem('maraton_mobile')) || { 5: 0, 6: 0, 7: 0, 8: 0 };
+    let curMode = 5, guesses = [], curInput = "";
+
+    const visualInput = document.getElementById('visual-input');
+    const inputCont = document.getElementById('mobile-input-container');
+
+    function renderMenu() {
+        const list = document.getElementById('mode-list');
+        list.innerHTML = "";
+        [5,6,7,8].forEach(m => {
+            const isDone = levels[m] >= 10;
+            const btn = document.createElement('button');
+            btn.className = 'mode-card';
+            btn.style.background = m==5?"#3498db":m==6?"#2ecc71":m==7?"#f1c40f":"#e74c3c";
+            btn.innerHTML = `${m} HARFLİ KELİMELER ${isDone?'🏆':''}<br><small>${levels[m]}/10 Tamamlandı</small>`;
+            btn.onclick = () => startGame(m);
+            list.appendChild(btn);
+        });
+    }
+
+    function startGame(m) {
+        curMode = m;
+        document.getElementById('menu-screen').style.display = 'none';
+        document.getElementById('game-screen').style.display = 'block';
+        inputCont.style.display = 'flex';
+        visualInput.maxLength = m;
+        visualInput.value = "";
+        visualInput.focus();
+        initGrid();
+    }
+
+    function backToMenu() {
+        document.getElementById('game-screen').style.display = 'none';
+        inputCont.style.display = 'none';
+        document.getElementById('menu-screen').style.display = 'block';
+        renderMenu();
+    }
+
+    function initGrid() {
+        const g = document.getElementById('grid');
+        g.innerHTML = "";
+        g.style.gridTemplateColumns = `repeat(${curMode}, 1fr)`;
+        guesses = []; curInput = "";
+        document.getElementById('msg').innerText = "";
+        document.getElementById('lvl-txt').innerText = `Seviye: ${levels[curMode] + 1} / 10`;
+        for (let i = 0; i < 6 * curMode; i++) {
+            let t = document.createElement('div');
+            t.className = 'tile';
+            g.appendChild(t);
+        }
+    }
+
+    visualInput.oninput = (e) => {
+        let val = e.target.value.toUpperCase().replace('I','I').replace('i','İ');
+        curInput = val;
+        sync();
+    };
+
+    visualInput.onkeydown = (e) => {
+        if(e.key === 'Enter') submit();
+    };
+
+    function sync() {
+        const tiles = document.querySelectorAll('.tile');
+        const offset = guesses.length * curMode;
+        for(let i=0; i<curMode; i++) {
+            tiles[offset + i].innerText = curInput[i] || "";
+        }
+    }
+
+    async function submit() {
+        if(curInput.length !== curMode) return;
+        const target = allWords[curMode][levels[curMode]].toUpperCase();
+        const tiles = document.querySelectorAll('.tile');
+        const offset = guesses.length * curMode;
+        
+        let temp = target.split("");
+        let res = new Array(curMode).fill("absent");
+
+        for(let i=0; i<curMode; i++) {
+            if(curInput[i] === temp[i]) { res[i] = "correct"; temp[i] = null; }
+        }
+        for(let i=0; i<curMode; i++) {
+            if(res[i] === "correct") continue;
+            let idx = temp.indexOf(curInput[i]);
+            if(idx !== -1) { res[i] = "present"; temp[idx] = null; }
+        }
+
+        for(let i=0; i<curMode; i++) tiles[offset + i].classList.add(res[i]);
+
+        if(curInput === target) {
+            document.getElementById('msg').innerText = "TEBRİKLER!";
+            levels[curMode]++;
+            localStorage.setItem('maraton_mobile', JSON.stringify(levels));
+            visualInput.value = "";
+            setTimeout(initGrid, 1500);
+        } else {
+            guesses.push(curInput); curInput = "";
+            visualInput.value = "";
+            if(guesses.length === 6) {
+                document.getElementById('msg').innerText = "CEVAP: " + target;
+                setTimeout(initGrid, 2500);
+            }
+        }
+    }
+
+    renderMenu();
+</script>
+</body>
+</html>
